@@ -146,7 +146,8 @@ spec:
 						GitHelper.addTag(tagName, releaseMessage)
 					} else if (Boolean.valueOf(params.deployTesting)) {
 						// deploy the (snapshot) artifacts, but not the changelog
-						sh 'mvn -B -U clean deploy -Dchangelog.phase=never ' + (Boolean.valueOf(params.unitTests) ? '' : ' -DskipTests')
+						// skip local install: the shared .m2 on the jenkins-worker-cache PVC gets corrupted by concurrent writes
+						sh 'mvn -B -U clean deploy -Dchangelog.phase=never -Dmaven.install.skip=true' + (Boolean.valueOf(params.unitTests) ? '' : ' -DskipTests')
 					} else {
 						sh 'mvn -B -U clean package' + (Boolean.valueOf(params.unitTests) ? '' : ' -DskipTests')
 					}
