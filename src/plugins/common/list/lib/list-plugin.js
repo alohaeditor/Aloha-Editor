@@ -156,6 +156,7 @@ define([
 			onToggle: function (activated) {
 				ListPlugin.transformList('ol');
 			},
+			secondaryVisible: (ListPlugin.templates['ol'] || []).slice(0).length > 0,
 		}));
 
 		ListPlugin.unorderedListButton = Ui.adopt('listUnordered', ToggleSplitButton, /** @type {ToggleSplitButton} */ ({
@@ -170,6 +171,7 @@ define([
 			onToggle: function (activated) {
 				ListPlugin.transformList('ul');
 			},
+			secondaryVisible: (ListPlugin.templates['ul'] || []).slice(0).length > 0,
 		}));
 
 		ListPlugin.definitionListButton = Ui.adopt('listDefinition', ToggleSplitButton, /** @type {ToggleSplitButton} */ ({
@@ -184,6 +186,7 @@ define([
 			onToggle: function (activated) {
 				ListPlugin.transformList('dl');
 			},
+			secondaryVisible: (ListPlugin.templates['dl'] || []).slice(0).length > 0,
 		}));
 
 		ListPlugin._indentListButton = Ui.adopt('indentList', Button, {
@@ -438,7 +441,6 @@ define([
 
 	/**
 	 * Register the ListPlugin as Aloha.Plugin
-	 * @type {ListPlugin}
 	 */
 	var ListPlugin = {
 
@@ -465,6 +467,7 @@ define([
 		
 		/**
 		 * Types of templates that can be applied to the list-type. The user can select one.
+		 * @type {Object.<string, Array.<ListTemplate>>}
 		 */
 		templates: {
 			ul: [],
@@ -603,7 +606,6 @@ define([
 			/**
 			 * Copy of the templates, as we later need them again and just in case they change
 			 * inbetween the dropdown open, we have the correct values.
-			 * @type {Array.<ListTemplate>}
 			 */
 			var templates = (ListPlugin.templates[type] || []).slice(0);
 			var options = templates.map(function (tpl, idx) {
@@ -668,7 +670,7 @@ define([
 				var classList = Array.from($elem[0].classList);
 				/** @type {Array.<ListTemplate>} */
 				var templates = ListPlugin.templates[listType] || [];
-				var templateClasses = templates.flatMap(function(tpl) {
+				var templateClasses = (Array.isArray(templates.classes)) ? templates.classes : templates.flatMap(function (tpl) {
 					return tpl.classes;
 				});
 
@@ -1137,6 +1139,10 @@ define([
 				if (domToTransform && domToTransform.nodeName.toLowerCase() === listType) {
 					return;
 				}
+			}
+
+			if (!domToTransform || !domToTransform.nodeName) {
+				return;
 			}
 
 			// check the dom object

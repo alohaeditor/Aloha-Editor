@@ -52,13 +52,12 @@ spec:
       limits:
         cpu: '0'
         memory: '0'
-  imagePullSecrets:
-    - name: jenkins-docker-pull-secret
 """)
 		}
 	}
 
 	parameters {
+		booleanParam(name: 'checkGitCommit',            defaultValue: false, description: 'If set to true, the current git revision is compared with the git revision of the last successful build. If they are equal, the build is skipped and env.BUILD_SKIPPED is set to true')
 		booleanParam(name: 'unitTests',                 defaultValue: true,  description: 'Whether to run the unit tests')
 		booleanParam(name: 'release',                   defaultValue: false, description: 'Whether to perform a release')
 		booleanParam(name: 'releaseWithNewChangesOnly', defaultValue: true,  description: 'Release: Abort the build if there are no new changes')
@@ -78,7 +77,31 @@ spec:
 	}
 
 	stages {
+		stage('Check git commit') {
+			when {
+				expression {
+					return Boolean.valueOf(params.checkGitCommit)
+				}
+			}
+
+			steps {
+				script {
+					if ( env.GIT_COMMIT == env.GIT_PREVIOUS_SUCCESSFUL_COMMIT ) {
+						echo "env.GIT_COMMIT (" + env.GIT_COMMIT + ") = env.GIT_PREVIOUS_SUCCESSFUL_COMMIT (" + env.GIT_PREVIOUS_SUCCESSFUL_COMMIT + "). Skip building."
+						env.BUILD_SKIPPED = "true"
+					} else {
+						echo "env.GIT_COMMIT (" + env.GIT_COMMIT + ") != env.GIT_PREVIOUS_SUCCESSFUL_COMMIT (" + env.GIT_PREVIOUS_SUCCESSFUL_COMMIT + "). Need to rebuild."
+					}
+ 				}
+			}
+		}
+
 		stage('Build, Deploy') {
+			when {
+				expression {
+					return env.BUILD_SKIPPED != "true"
+				}
+			}
 			steps {
 				githubBuildStarted()
 
@@ -123,7 +146,8 @@ spec:
 						GitHelper.addTag(tagName, releaseMessage)
 					} else if (Boolean.valueOf(params.deployTesting)) {
 						// deploy the (snapshot) artifacts, but not the changelog
-						sh 'mvn -B -U clean deploy -Dchangelog.phase=never ' + (Boolean.valueOf(params.unitTests) ? '' : ' -DskipTests')
+						// skip local install: the shared .m2 on the jenkins-worker-cache PVC gets corrupted by concurrent writes
+						sh 'mvn -B -U clean deploy -Dchangelog.phase=never -Dmaven.install.skip=true' + (Boolean.valueOf(params.unitTests) ? '' : ' -DskipTests')
 					} else {
 						sh 'mvn -B -U clean package' + (Boolean.valueOf(params.unitTests) ? '' : ' -DskipTests')
 					}
@@ -144,7 +168,7 @@ spec:
 		stage("Publish release") {
 			when {
 				expression {
-					return Boolean.valueOf(release)
+					return Boolean.valueOf(params.release) && env.BUILD_SKIPPED != "true"
 				}
 			}
 
